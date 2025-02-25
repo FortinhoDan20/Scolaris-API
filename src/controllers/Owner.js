@@ -18,7 +18,7 @@ const addOwner = asyncHandler(async(req, res) => {
 
         res.status(201).json({
             error: false,
-            message: "successfull connected",
+            message: "successfully created",
             owner
         })
     } catch (e) {
@@ -98,16 +98,44 @@ const getOwner = asyncHandler(async(req, res) => {
     }
 })
 
+const profile = asyncHandler(async(req, res) => {
+    try {
+        const owner  = await Owner.findById(req.owner._id)
+
+        res.status(200).json({
+            error: false,
+            owner
+        })
+    } catch (e) {
+        res.status(500).json({
+            error: true,
+            message: e.message
+        })
+    }
+})
+
 const blockOwner = asyncHandler(async(req, res) => {
     try {
         const owner = await Owner.findById(req.params.id)
 
-        if(owner.isLocked){
+        
+        if(owner.isLocked === true ){    
+       
+            console.log(owner.isLocked)
 
             await Owner.findByIdAndUpdate(req.params.id, { isLocked: false }, { new: true })
 
+            res.status(201).json({
+                error: false,
+                message: "Le compte de l'utilisateur a été débloqué"
+            })
+
         }else{
             await Owner.findByIdAndUpdate(req.params.id, { isLocked: true }, { new: true })
+            res.status(201).json({
+                error: false,
+                message: "Le compte de l'utilisateur a été bloqué"
+            })
         }
     } catch (e) {
         res.status(500).json({
@@ -118,7 +146,7 @@ const blockOwner = asyncHandler(async(req, res) => {
 })
 
 
-module.exports = { addOwner, loginOwner, getAllOwners, getOwner, blockOwner }
+module.exports = { addOwner, loginOwner, getAllOwners, getOwner, blockOwner, profile }
 
 
 const generateToken = (id) => {

@@ -1,10 +1,11 @@
 const express = require('express')
 const cors = require('cors')
 require('dotenv').config()
+const connectDB = require("./db/mongoose");
 
 
 
-
+connectDB()
 
 const app = express()
 
@@ -18,7 +19,7 @@ app.use(express.urlencoded( { extended: true }))
 app.use(express.json())
 
 
-
+ 
 
 app.get('/', async (req, res ) => {
     res.status(200).send({
@@ -27,6 +28,11 @@ app.get('/', async (req, res ) => {
     })
 })
 
+app.use('/api-owner', require('./routes/owner'))
+app.use('/api-promoter', require('./routes/promoter'))
+app.use('/api-cycle', require('./routes/cycle'))
+app.use('/api-user', require('./routes/user'))
+app.use('/api-option', require('./routes/options'))
 
 app.listen(port, () => {
 

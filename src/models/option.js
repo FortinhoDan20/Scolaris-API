@@ -1,0 +1,18 @@
+const mongoose = require("mongoose");
+
+const optionSchema = new mongoose.Schema(
+  {
+    school: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "School",
+      required: true,
+    },
+    name: { type: String, uppercase: true, required: true },
+    slug: { type: String, uppercase: true, required: true },
+
+  },
+  { timestamps: true }
+);
+
+const Options = mongoose.model("Options", optionSchema);
+module.exports = Options;
