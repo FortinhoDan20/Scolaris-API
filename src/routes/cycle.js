@@ -1,13 +1,17 @@
 const express = require('express')
-const { addCycle, getAllCycles, getCycle } = require('../controllers/cycle')
+const { addCycle, getAllCycles, getCycle, allCycles } = require('../controllers/cycle')
+const { auth } = require('../middlewares/authMiddleware')
 const router = new express.Router()
 
 
-router.post('/add', addCycle)
+router.post('/add/:id', addCycle)
 
-router.get('/all', getAllCycles)
+router.post('/single/:id', getCycle)
 
-router.get('/:id', getCycle)
+router.get('/all/:id', getAllCycles)
+
+router.get('/all-cycles/', auth, allCycles)
+
 
 
 module.exports = router

@@ -1,5 +1,6 @@
 const Cycle = require('../models/cycle')
 
+const asyncHandler = require('express-async-handler')
 
 
 
@@ -33,6 +34,24 @@ const getAllCycles = asyncHandler(async(req, res)  => {
         res.status(200).json({
             error: false,
             cycle
+          
+        })
+    } catch (e) {
+        res.status(500).json({
+            error: true,
+            message: e.message,
+          });
+    }
+})
+
+const allCycles = asyncHandler(async(req, res)  => {
+    try {
+        const cycle = await Cycle.find({ school: req.user.school })
+
+        res.status(200).json({
+            error: false,
+            cycle
+          
         })
     } catch (e) {
         res.status(500).json({
@@ -44,7 +63,7 @@ const getAllCycles = asyncHandler(async(req, res)  => {
 
 const getCycle= asyncHandler(async(req, res) => {
     try {
-        const cycle = await Cycle.findById(req.params.id)
+        const cycle = await Cycle.findOne({_id: req.body.cycle, school: req.params.id })
 
         res.status(200).json({
             error: false,
@@ -61,6 +80,8 @@ const getCycle= asyncHandler(async(req, res) => {
 
 
 
-module.exports = { addCycle, getAllCycles, getCycle }
+
+
+module.exports = { addCycle, getAllCycles, allCycles, getCycle }
 
 

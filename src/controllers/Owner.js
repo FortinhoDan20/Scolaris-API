@@ -1,154 +1,292 @@
-const Owner = require('../models/owner')
-const bcryptjs = require('bcryptjs')
-const jwt = require('jsonwebtoken')
-const asyncHandler = require('express-async-handler')
+const Owner = require("../models/owner");
+const bcryptjs = require("bcryptjs");
+const jwt = require("jsonwebtoken");
+const asyncHandler = require("express-async-handler");
 
+// controllers/ownerController.js
 
+const addOwner = asyncHandler(async (req, res) => {
+  const { name, username, password, role } = req.body;
 
+  // Validation du rôle
+  if (!["admin", "operateur"].includes(role)) {
+    return res.status(400).json({
+      error: true,
+      message:
+        "Le rôle spécifié est invalide. Choisissez entre 'admin' et 'operateur'.",
+    });
+  }
 
-const addOwner = asyncHandler(async(req, res) => {
+  const salt = await bcryptjs.genSalt(10);
+  const hashedPassword = await bcryptjs.hash(password, salt);
 
-    try {
-        const salt = await bcryptjs.genSalt(10);
-        const hashedPassword = await bcryptjs.hash(req.body.password, salt)
+  const owner = new Owner({ name, username, password: hashedPassword, role });
+  await owner.save();
 
-        const owner = new Owner({ ...req.body, password:hashedPassword})
+  res.status(201).json({
+    error: false,
+    message: "Compte propriétaire créé avec succès",
+    owner: {
+      ...owner._doc,
+      password: undefined, // Ne jamais renvoyer le mot de passe
+    },
+  });
+});
 
-        await owner.save()
+// controllers/ownerController.js
 
-        res.status(201).json({
-            error: false,
-            message: "successfully created",
-            owner
-        })
-    } catch (e) {
-        res.status(500).json({
-            error: true,
-            message: e.message,
-          });
+const loginOwner = asyncHandler(async (req, res) => {
+  const { username, password } = req.body;
+  const owner = await Owner.findOne({ username });
+
+  if (owner && (await bcryptjs.compare(password, owner.password))) {
+    if (owner.isLocked) {
+      return res.status(403).json({
+        error: true,
+        message:
+          "Votre compte est bloqué. Veuillez contacter l'administrateur.",
+      });
     }
-})
-const loginOwner = asyncHandler(async(req, res) => { 
 
-    try {
-        const { username, password } = req.body
+    const token = generateToken(owner._id);
 
-        const owner = await Owner.findOne({ username })
-        if(owner  && (await bcryptjs.compare(password, owner.password))){
-            if(owner.isLocked){
-                res.status(500).json({
-                    state: false,
-                    message: "Votre compte a été bloqué. Veuillez contacter l'administrateur"
-                })
+    const { password, ...ownerData } = owner._doc;
 
-            }else{
+    res.status(200).json({
+      error: false,
+      message: "Connexion réussie",
+      owner: ownerData,
+      token,
+    });
+  } else {
+    res.status(401).json({
+      error: true,
+      message: "Identifiants incorrects",
+    });
+  }
+});
 
-                const token = generateToken(owner._id)
+const getAllOwners = asyncHandler(async (req, res) => {
+  try {
+    // Pagination
+    const page = parseInt(req.query.page) || 1; // Page courante, défaut 1
+    const limit = parseInt(req.query.limit) || 10; // Limite par page, défaut 10
+    const skip = (page - 1) * limit; // Calcul de l'offset (nombre d'éléments à sauter)
 
-                res.status(200).json({
-                    error: true,
-                    message: "Connexion reussie",
-                    owner, 
-                    token 
-                })
-            }
-        }else {
-            res.status(500).json({
-                error: false,
-                message: "Vos identifiants sont erronés"
-            })
-        }
-    }catch (e) {
-        res.status(401).json({
-            error: true,
-            message: e.message
-        })
+    // Tri
+    const sortBy = req.query.sortBy || "createdAt"; // Par défaut, tri par la date de création
+    const order = req.query.order === "desc" ? -1 : 1; // Si 'desc' alors tri décroissant
+
+    // Filtre
+    const filters = {};
+
+    // Recherche
+    if (req.query.search) {
+      const searchQuery = req.query.search;
+      filters.$or = [
+        { name: { $regex: searchQuery, $options: "i" } }, // Recherche par nom (insensible à la casse)
+        { username: { $regex: searchQuery, $options: "i" } }, // Recherche par username (insensible à la casse)
+      ];
     }
-})
 
-const getAllOwners = asyncHandler(async(req, res)  => {
-    try {
-        const owners = await Owner.find({ isLocked: false })
-
-        res.status(200).json({
-            error: false,
-            data: owners
-        })
-    } catch (e) {
-        res.status(500).json({
-            error: true,
-            message: e.message,
-          });
+    // Autres filtres
+    if (req.query.role) {
+      filters.role = req.query.role; // Filtrer par rôle (admin, operateur, etc.)
     }
-})
-
-const getOwner = asyncHandler(async(req, res) => {
-    try {
-        const owner = await Owner.findById(req.params.id)
-
-        res.status(200).json({
-            error: false,
-            owner
-        })
-    } catch (e) {
-        res.status(500).json({
-            error: true,
-            message: e.message
-        })
+    if (req.query.isLocked !== undefined) {
+      filters.isLocked = req.query.isLocked === "true"; // Filtrer par état de blocage
     }
-})
 
-const profile = asyncHandler(async(req, res) => {
-    try {
-        const owner  = await Owner.findById(req.owner._id)
+    // Trouver les propriétaires avec les filtres, le tri et la pagination
+    const owners = await Owner.find(filters)
+      .sort({
+        [sortBy]: order,
+      })
+      .skip(skip)
+      .limit(limit)
+      .select("-password") // Ne pas renvoyer le mot de passe
+      .exec();
 
-        res.status(200).json({
-            error: false,
-            owner
-        })
-    } catch (e) {
-        res.status(500).json({
-            error: true,
-            message: e.message
-        })
+    // Compter le nombre total de propriétaires pour calculer le nombre de pages
+    const totalOwners = await Owner.countDocuments(filters);
+    console.log("owner data :", owners);
+    // Retourner la réponse avec la pagination
+    res.status(200).json({
+      error: false,
+      owners,
+      page,
+      limit,
+      total: totalOwners,
+      totalPages: Math.ceil(totalOwners / limit), // Calcul du nombre de pages
+    });
+  } catch (e) {
+    console.error(e); // Log de l'erreur pour le débogage
+    res.status(500).json({
+      error: true,
+      message:
+        "Une erreur s'est produite lors de la récupération des propriétaires.",
+    });
+  }
+});
+
+const fetchAllOwners = asyncHandler(async (req, res) => {
+  //Pagination
+  const page = parseInt(req.query.page) || 1;
+  const limit = parseInt(req.query.limit) || 10;
+  const skip = (page - 1) * limit;
+
+  // Échapper les regex dangereuses
+  const escapeRegex = (text) =>
+    text.replace(/[-[\]{}()*+?.,\\^$|#\s]/g, "\\$&");
+
+  // Filtres
+  const search = req.query.search ? escapeRegex(req.query.search.trim()) : "";
+  const sortField = req.query.sortField || "createdAt";
+  const sortOrder = req.query.sortOrder === "asc" ? 1 : -1;
+
+  // Construire l'objet filtre
+  const filter = {};
+  if (search) {
+    filter.$or = [
+      { name: { $regex: search, $options: "i" } },
+      { username: { $regex: search, $options: "i" } },
+    ];
+  }
+  //Récupérer total et données paginées
+  const total = await Owner.countDocuments(filter);
+  const owners = await Owner.find(filter)
+    .sort({ [sortField]: sortOrder })
+    .skip(skip)
+    .limit(limit)
+    .lean();
+
+  //Réponse
+  res.status(200).json({
+    error: false,
+    page,
+    limit,
+    totalPages: Math.ceil(total / limit),
+    totalOwners: total,
+    owners,
+  });
+});
+
+const getOwner = asyncHandler(async (req, res) => {
+  try {
+    // Vérifier si l'ID est valide (MongoDB ObjectId)
+    if (!req.params.id.match(/^[0-9a-fA-F]{24}$/)) {
+      return res.status(400).json({
+        error: true,
+        message: "ID de propriétaire invalide",
+      });
     }
-})
 
-const blockOwner = asyncHandler(async(req, res) => {
-    try {
-        const owner = await Owner.findById(req.params.id)
+    // Trouver le propriétaire par son ID
+    const owner = await Owner.findById(req.params.id).select("-password"); // Exclure le mot de passe
 
-        
-        if(owner.isLocked === true ){    
-       
-            console.log(owner.isLocked)
-
-            await Owner.findByIdAndUpdate(req.params.id, { isLocked: false }, { new: true })
-
-            res.status(201).json({
-                error: false,
-                message: "Le compte de l'utilisateur a été débloqué"
-            })
-
-        }else{
-            await Owner.findByIdAndUpdate(req.params.id, { isLocked: true }, { new: true })
-            res.status(201).json({
-                error: false,
-                message: "Le compte de l'utilisateur a été bloqué"
-            })
-        }
-    } catch (e) {
-        res.status(500).json({
-            error: true,
-            message: e.message
-        })
+    // Si le propriétaire n'est pas trouvé
+    if (!owner) {
+      return res.status(404).json({
+        error: true,
+        message: "Propriétaire non trouvé",
+      });
     }
-})
 
+    // Si le propriétaire est trouvé, renvoyer les détails
+    res.status(200).json({
+      error: false,
+      owner,
+    });
+  } catch (e) {
+    console.error(e); // Pour le débogage
+    res.status(500).json({
+      error: true,
+      message:
+        "Une erreur s'est produite lors de la récupération du propriétaire.",
+    });
+  }
+});
 
-module.exports = { addOwner, loginOwner, getAllOwners, getOwner, blockOwner, profile }
+const profile = asyncHandler(async (req, res) => {
+  try {
+    // Vérification de l'existence de l'ID de l'utilisateur
+    if (!req.owner || !req.owner._id) {
+      return res.status(400).json({
+        error: true,
+        message: "ID de propriétaire non trouvé dans la session.",
+      });
+    }
 
+    // Recherche du propriétaire par son ID
+    const owner = await Owner.findById(req.owner._id).select("-password"); // Exclure le mot de passe
+
+    // Si le propriétaire n'est pas trouvé
+    if (!owner) {
+      return res.status(404).json({
+        error: true,
+        message: "Propriétaire non trouvé.",
+      });
+    }
+
+    // Si le propriétaire est trouvé, renvoyer ses informations
+    res.status(200).json({
+      error: false,
+      owner,
+    });
+  } catch (e) {
+    console.error(e); // Pour le débogage
+    res.status(500).json({
+      error: true,
+      message:
+        "Une erreur s'est produite lors de la récupération du profil du propriétaire.",
+    });
+  }
+});
+
+const blockOwner = asyncHandler(async (req, res) => {
+  const { role } = req.owner;
+
+  if (role !== "admin") {
+    return res.status(403).json({
+      error: true,
+      message: "Seul un administrateur peut bloquer un propriétaire",
+    });
+  }
+
+  const owner = await Owner.findById(req.params.id);
+
+  if (!owner) {
+    return res.status(404).json({
+      error: true,
+      message: "Propriétaire non trouvé",
+    });
+  }
+
+  const newStatus = !owner.isLocked;
+  await Owner.findByIdAndUpdate(
+    req.params.id,
+    { isLocked: newStatus },
+    { new: true }
+  );
+
+  res.status(200).json({
+    error: false,
+    message: `Le compte de l'utilisateur a été ${
+      newStatus ? "bloqué" : "débloqué"
+    }`,
+  });
+});
+
+module.exports = {
+  addOwner,
+  loginOwner,
+  getAllOwners,
+  getOwner,
+  blockOwner,
+  profile,
+  fetchAllOwners,
+};
 
 const generateToken = (id) => {
-    return jwt.sign({ id }, process.env.JWT_SECRET)
-}
+  return jwt.sign({ id }, process.env.JWT_SECRET);
+};

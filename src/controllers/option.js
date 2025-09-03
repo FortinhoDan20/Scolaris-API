@@ -1,5 +1,6 @@
 const Option = require('../models/option')
-
+const asyncHandler = require('express-async-handler')
+const Cycle = require('../models/cycle')
 
 
 
@@ -14,7 +15,7 @@ const addOption = asyncHandler(async(req, res) => {
 
         res.status(201).json({
             error: false,
-            message: "successful added classroom",
+            message: "Enregistement avec succès ",
             option
         })
     } catch (e) {
@@ -42,9 +43,26 @@ const getAllOptions = asyncHandler(async(req, res)  => {
     }
 })
 
+const allOptions = asyncHandler(async(req, res)  => {
+    try {
+        const options = await Option.find({ school: req.user.school })
+
+        res.status(200).json({
+            error: false,
+            options
+        })
+    } catch (e) {
+        res.status(500).json({
+            error: true,
+            message: e.message,
+          });
+    }
+})
+
 const getOption= asyncHandler(async(req, res) => {
     try {
-        const Option = await Option.findById(req.params.id)
+       
+        const Option = await Option.findById(req.body.id)
 
         res.status(200).json({
             error: false,
@@ -61,6 +79,6 @@ const getOption= asyncHandler(async(req, res) => {
 
 
 
-module.exports = { addOption, getAllOptions, getOption }
+module.exports = { addOption, getAllOptions, allOptions, getOption }
 
 

@@ -7,8 +7,7 @@ const cycleSchema = new mongoose.Schema({
         ref: "School",
         required: true
     },
-    name: { type:String, uppercase: true, required: true },
-    slug: { type:String, uppercase: true, required: true },
+    name: { type:String, uppercase: true, required: true }
 
 }, { timestamps: true})
 

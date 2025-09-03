@@ -1,41 +1,78 @@
-const express = require('express')
-const cors = require('cors')
-require('dotenv').config()
+const express = require("express");
+const cors = require("cors");
+const fs = require("fs");
+const path = require("path");
+require("dotenv").config();
 const connectDB = require("./db/mongoose");
+const { errorHandler } = require("./middlewares/errorMiddleware");
+const mongooseErrorHandler = require("./middlewares/mongooseErrorHandler");
 
+const app = express();
 
+// Middleware globaux
+app.use(express.urlencoded({ extended: true }));
+app.use(express.json());
 
-connectDB()
-
-const app = express()
-
-
-
-app.use(cors())
-const port = process.env.PORT
-
-
-app.use(express.urlencoded( { extended: true }))
-app.use(express.json())
-
-
- 
-
-app.get('/', async (req, res ) => {
-    res.status(200).send({
-        state: true,
-        message: 'WELCOME TO KELASI APP MANAGEMENT'
+// Sécurité CORS
+app.use(
+    cors({
+        origin: process.env.CLIENT_URL || "*",
+        methods: ["GET", "POST", "PUT", "PATCH", "DELETE"],
+        allowedHeaders: ["Content-Type", "Authorization"],
     })
-})
+);
 
-app.use('/api-owner', require('./routes/owner'))
-app.use('/api-promoter', require('./routes/promoter'))
-app.use('/api-cycle', require('./routes/cycle'))
-app.use('/api-user', require('./routes/user'))
-app.use('/api-option', require('./routes/options'))
+// Logger personnalisé
+app.use((req, res, next) => {
+    const start = Date.now();
+    res.on("finish", () => {
+        const duration = Date.now() - start;
+        const method = req.method;
+        const url = req.originalUrl;
+        const status = res.statusCode;
+        const statusColor =
+            status >= 500 ? "\x1b[31m" : status >= 400 ? "\x1b[33m" : "\x1b[32m";
+        console.log(
+            `${method} ${url} ${statusColor}${status}\x1b[0m - ${duration}ms - IP: ${req.ip}`
+        );
+    });
+    next();
+});
 
-app.listen(port, () => {
+// Route de test
+app.get("/", (req, res) => {
+    res.status(200).json({
+        state: true,
+        message: "WELCOME TO KELASI APP MANAGEMENT",
+    });
+});
 
-    console.log('Server started on port ' + port)
-})
+// Chargement automatique des routes
+const routesPath = path.join(__dirname, "routes");
+fs.readdirSync(routesPath).forEach((file) => {
+    if (file.endsWith(".js")) {
+        const routeName = file.replace(".js", "");
+        app.use(`/api/${routeName}`, require(path.join(routesPath, file)));
+        console.log(`✅ Route /api/${routeName} chargée`);
+    }
+});
 
+// Middleware global pour gérer les erreurs Mongoose
+app.use(mongooseErrorHandler);
+
+// Middleware global gestion erreurs
+app.use(errorHandler);
+
+
+// Connexion DB et lancement serveur
+const PORT = process.env.PORT || 3000;
+connectDB()
+    .then(() => {
+        app.listen(PORT, () => {
+            console.log(`🚀 Server started on port ${PORT}`);
+        });
+    })
+    .catch((err) => {
+        console.error("❌ Erreur de connexion à MongoDB:", err);
+        process.exit(1);
+    });

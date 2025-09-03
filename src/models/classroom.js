@@ -7,17 +7,9 @@ const classroomSchema = new mongoose.Schema(
       ref: "School",
       required: true,
     },
-    cycle: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: "Cycle",
-      required: true,
-    },
-    options: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: "Options"
-    },
-    name: { type: String, uppercase: true, required: true },
-    slug: { type: String, uppercase: true, required: true },
+      cycle: { type: mongoose.Schema.Types.ObjectId, ref: "Cycle", required: true},
+      options: { type: mongoose.Schema.Types.ObjectId, ref: "Options" },
+    classroom: { type: String, uppercase: true, required: true }
 
   },
   { timestamps: true }
