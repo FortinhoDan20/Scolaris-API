@@ -1,5 +1,5 @@
 const express = require('express')
-const { addOwner, loginOwner, getAllOwners, getOwner, profile, blockOwner, fetchAllOwners } = require('../controllers/Owner')
+const { addOwner, loginOwner, getAllOwners, getOwner, profile, blockOwner, fetchAllOwners, updateOwner } = require('../controllers/Owner')
 const verifyRole = require('../middlewares/verifyRole')
 const { auth, protect } = require('../middlewares/authMiddleware')
 const router = new express.Router()
@@ -20,6 +20,8 @@ router.get('/all', fetchAllOwners)
 router.get('/:id', getOwner)
 
 router.get('/profile', profile)
+
+router.patch("/owner/:id", updateOwner);
 
 router.patch('/toggle/:id', verifyRole('admin'), blockOwner)
 

@@ -243,6 +243,67 @@ const profile = asyncHandler(async (req, res) => {
   }
 });
 
+// controllers/ownerController.js
+
+const updateOwner = asyncHandler(async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { name, username, role, isLocked } = req.body;
+
+    // Vérifier si l'ID est valide
+    if (!id.match(/^[0-9a-fA-F]{24}$/)) {
+      return res.status(400).json({
+        error: true,
+        message: "ID de propriétaire invalide",
+      });
+    }
+
+    // Vérifier si le propriétaire existe
+    let owner = await Owner.findById(id);
+    if (!owner) {
+      return res.status(404).json({
+        error: true,
+        message: "Propriétaire non trouvé",
+      });
+    }
+
+    // Validation du rôle si fourni
+    if (role && !["admin", "operateur"].includes(role)) {
+      return res.status(400).json({
+        error: true,
+        message:
+          "Le rôle spécifié est invalide. Choisissez entre 'admin' et 'operateur'.",
+      });
+    }
+
+    // Mise à jour des champs autorisés
+    if (name) owner.name = name;
+    if (username) owner.username = username;
+    if (role) owner.role = role;
+    if (typeof isLocked !== "undefined") owner.isLocked = isLocked;
+
+    // Sauvegarder les modifications
+    await owner.save();
+
+    // Renvoyer la réponse (sans password)
+    const { password, ...ownerData } = owner._doc;
+
+    res.status(200).json({
+      error: false,
+      message: "Propriétaire mis à jour avec succès",
+      owner: ownerData,
+    });
+  } catch (e) {
+    console.error("Erreur updateOwner:", e);
+    res.status(500).json({
+      error: true,
+      message:
+        "Une erreur s'est produite lors de la mise à jour de l'utilisateur.",
+    });
+  }
+});
+
+
 const blockOwner = asyncHandler(async (req, res) => {
   const { role } = req.owner;
 
@@ -285,6 +346,7 @@ module.exports = {
   blockOwner,
   profile,
   fetchAllOwners,
+  updateOwner
 };
 
 const generateToken = (id) => {
