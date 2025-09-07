@@ -21,9 +21,9 @@ router.get('/:id', getOwner)
 
 router.get('/profile', profile)
 
-router.patch("/owner/:id", updateOwner);
+router.patch("/:id", updateOwner);
 
-router.patch('/toggle/:id', verifyRole('admin'), blockOwner)
+router.patch('/toggle/:id', protect, verifyRole('admin'), blockOwner)
 
 
 

@@ -85,14 +85,15 @@ const protect = asyncHandler(async(req, res, next) => {
             console.log("decoder token: ", decoded)
 
             // Vérification : si jour différent => token expiré
-          /*   if (isTokenExpiredToday(decoded)) {
+             if (isTokenExpiredToday(decoded)) {
                 return res.status(401).json({
                     error: true,
                     message: "Votre session a expiré à minuit, veuillez vous reconnecter",
                 });
-            } */
+            } 
 
             const owner = await OwnerAccount.findById(decoded.id).select("-password");
+            console.log("owner token : ", owner)
 
             if (!owner) {
                 return res.status(401).json({

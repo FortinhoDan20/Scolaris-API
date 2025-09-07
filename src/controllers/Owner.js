@@ -6,7 +6,7 @@ const asyncHandler = require("express-async-handler");
 // controllers/ownerController.js
 
 const addOwner = asyncHandler(async (req, res) => {
-  const { name, username, password, role } = req.body;
+  const { name, username, role } = req.body;
 
   // Validation du rôle
   if (!["admin", "operateur"].includes(role)) {
@@ -16,16 +16,17 @@ const addOwner = asyncHandler(async (req, res) => {
         "Le rôle spécifié est invalide. Choisissez entre 'admin' et 'operateur'.",
     });
   }
+  const defaultPassword = "123456"; // mot de passe par défaut
+const salt = await bcryptjs.genSalt(10);
+const hashedPassword = await bcryptjs.hash(defaultPassword, salt);
 
-  const salt = await bcryptjs.genSalt(10);
-  const hashedPassword = await bcryptjs.hash(password, salt);
 
   const owner = new Owner({ name, username, password: hashedPassword, role });
   await owner.save();
 
   res.status(201).json({
     error: false,
-    message: "Compte propriétaire créé avec succès",
+    message: "Compte utlisateur créé avec succès",
     owner: {
       ...owner._doc,
       password: undefined, // Ne jamais renvoyer le mot de passe
@@ -249,7 +250,6 @@ const updateOwner = asyncHandler(async (req, res) => {
   try {
     const { id } = req.params;
     const { name, username, role, isLocked } = req.body;
-
     // Vérifier si l'ID est valide
     if (!id.match(/^[0-9a-fA-F]{24}$/)) {
       return res.status(400).json({
@@ -324,7 +324,7 @@ const blockOwner = asyncHandler(async (req, res) => {
   }
 
   const newStatus = !owner.isLocked;
-  await Owner.findByIdAndUpdate(
+  const updated = await Owner.findByIdAndUpdate(
     req.params.id,
     { isLocked: newStatus },
     { new: true }
@@ -335,6 +335,8 @@ const blockOwner = asyncHandler(async (req, res) => {
     message: `Le compte de l'utilisateur a été ${
       newStatus ? "bloqué" : "débloqué"
     }`,
+    updated
+
   });
 });
 
