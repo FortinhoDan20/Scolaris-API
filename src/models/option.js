@@ -7,6 +7,11 @@ const optionSchema = new mongoose.Schema(
       ref: "School",
       required: true,
     },
+    cycle: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Cycle",
+      required: true,
+    },
     optionName: { type: String, uppercase: true, required: true },
     slug: { type: String, uppercase: true, required: true },
 

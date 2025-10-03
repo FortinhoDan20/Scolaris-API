@@ -1,5 +1,5 @@
-const connectDB = require("./src/db/mongoose");
-const Owner = require("./src/models/owner");
+const connectDB = require("../db/mongoose");
+const Owner = require("../models/owner");
 const bcryptjs = require("bcryptjs");
 require("dotenv").config();
 const mongoose = require("mongoose");

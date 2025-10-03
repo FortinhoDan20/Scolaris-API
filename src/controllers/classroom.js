@@ -30,16 +30,30 @@ const addClassroom = asyncHandler(async (req, res) => {
 // ===== Récupérer toutes les classes d’une école ou d’un cycle =====
 const getAllClassrooms = asyncHandler(async (req, res) => {
   try {
+    const page = parseInt(req.query.page) || 1
+    const limit = parseInt(req.query.limit) || 10
+    const skip = (page - 1) * limit
     const query = {};
 
     // Si on fournit un cycle, on filtre par cycle
     if (req.params.id) {
       query.school = req.params.id;
     }
+    
+    const total = await Classroom.countDocuments()
+    const classrooms = await Classroom.find(query)
+      .populate("cycle", "name")
+      .skip(skip)
+      .limit(limit)
+      .lean()
 
-    const classrooms = await Classroom.find(query);
-
-    res.status(200).json({ error: false, classrooms });
+    res.status(200).json({ 
+      error: false, 
+      page,
+      limit,
+      total,
+      totalPages: Math.ceil(total / limit),
+      classrooms });
   } catch (e) {
     res.status(500).json({ error: true, message: e.message });
   }

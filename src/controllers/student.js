@@ -1,6 +1,28 @@
 const Student = require('../models/student');
 const Register = require('../models/registration');
+const Cycle = require('../models/cycle')
+const Year = require('../models/year')
 const asyncHandler = require('express-async-handler');
+
+function getCurrentSchoolYear() {
+    const currentDate = new Date();
+    const currentYear = currentDate.getFullYear();
+    const currentMonth = currentDate.getMonth(); // 0 = Janvier, 8 = Septembre
+
+    let startYear, endYear;
+
+    if (currentMonth >= 7) { 
+        // Août (7) à Décembre
+        startYear = currentYear;
+        endYear = currentYear + 1;
+    } else { 
+        // Janvier à Juillet
+        startYear = currentYear - 1;
+        endYear = currentYear;
+    }
+
+    return `${startYear}-${endYear}`;
+}
 
 const addStudent = asyncHandler(async (req, res) => {
   try {
@@ -20,6 +42,7 @@ const addStudent = asyncHandler(async (req, res) => {
       });
     }
 
+    
     // Création de l'inscription
     const register = new Register({
       ...req.body,
@@ -46,5 +69,11 @@ const addStudent = asyncHandler(async (req, res) => {
     });
   }
 });
+
+const getAllStudentsCount = asyncHandler(async(req, res) => {
+
+    const elevesParAn = await Student.aggregate([])
+} )
+
 
 module.exports = { addStudent };

@@ -17,9 +17,8 @@ const addOwner = asyncHandler(async (req, res) => {
     });
   }
   const defaultPassword = "123456"; // mot de passe par défaut
-const salt = await bcryptjs.genSalt(10);
-const hashedPassword = await bcryptjs.hash(defaultPassword, salt);
-
+  const salt = await bcryptjs.genSalt(10);
+  const hashedPassword = await bcryptjs.hash(defaultPassword, salt);
 
   const owner = new Owner({ name, username, password: hashedPassword, role });
   await owner.save();
@@ -40,30 +39,41 @@ const loginOwner = asyncHandler(async (req, res) => {
   const { username, password } = req.body;
   const owner = await Owner.findOne({ username });
 
-  if (owner && (await bcryptjs.compare(password, owner.password))) {
-    if (owner.isLocked) {
-      return res.status(403).json({
+  try {
+    if (owner && (await bcryptjs.compare(password, owner.password))) {
+      if (owner.isLocked) {
+        return res.status(403).json({
+          error: true,
+          message:
+            "Votre compte est bloqué. Veuillez contacter l'administrateur.",
+        });
+      }
+
+      const token = generateToken(owner._id);
+
+      const { password, ...ownerData } = owner._doc;
+
+      res.status(200).json({
+        error: false,
+        message: "Connexion réussie",
+        owner: ownerData,
+        token,
+      });
+    } else {
+      res.status(401).json({
         error: true,
-        message:
-          "Votre compte est bloqué. Veuillez contacter l'administrateur.",
+        message: "Identifiants incorrects",
       });
     }
-
-    const token = generateToken(owner._id);
-
-    const { password, ...ownerData } = owner._doc;
-
-    res.status(200).json({
-      error: false,
-      message: "Connexion réussie",
-      owner: ownerData,
-      token,
-    });
-  } else {
-    res.status(401).json({
-      error: true,
-      message: "Identifiants incorrects",
-    });
+  } catch (error) {
+    if (error.message.includes("timed out")) {
+      return res
+        .status(503)
+        .json({
+          message: "⏳ Base de données injoignable. Vérifie ta connexion.",
+        });
+    }
+    res.status(500).json({ message: "Erreur serveur." });
   }
 });
 
@@ -303,7 +313,6 @@ const updateOwner = asyncHandler(async (req, res) => {
   }
 });
 
-
 const blockOwner = asyncHandler(async (req, res) => {
   const { role } = req.owner;
 
@@ -335,8 +344,7 @@ const blockOwner = asyncHandler(async (req, res) => {
     message: `Le compte de l'utilisateur a été ${
       newStatus ? "bloqué" : "débloqué"
     }`,
-    updated
-
+    updated,
   });
 });
 
@@ -348,7 +356,7 @@ module.exports = {
   blockOwner,
   profile,
   fetchAllOwners,
-  updateOwner
+  updateOwner,
 };
 
 const generateToken = (id) => {

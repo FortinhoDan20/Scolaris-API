@@ -6,6 +6,7 @@ require("dotenv").config();
 const connectDB = require("./db/mongoose");
 const { errorHandler } = require("./middlewares/errorMiddleware");
 const mongooseErrorHandler = require("./middlewares/mongooseErrorHandler");
+const { ensureCurrentSchoolYear } = require("./schoolYearScheduler");
 
 const app = express();
 
@@ -67,7 +68,12 @@ app.use(errorHandler);
 // Connexion DB et lancement serveur
 const PORT = process.env.PORT || 3000;
 connectDB()
-    .then(() => {
+    .then(async() => {
+        // === Vérifie ou crée l'année scolaire courante au démarrage ===
+    await ensureCurrentSchoolYear();
+
+    // === Le cron tourne déjà automatiquement (task) ===
+    console.log("⏰ Scheduler des années scolaires actif");
         app.listen(PORT, () => {
             console.log(`🚀 Server started on port ${PORT}`);
         });

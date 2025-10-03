@@ -19,7 +19,7 @@ const promoterSchema = new mongoose.Schema({
         trim: true,
         uppercase: true,
     },
-    sex: {
+    gender: {
         type: String,
         required: [true, "Le sexe est requis"],
         enum: {

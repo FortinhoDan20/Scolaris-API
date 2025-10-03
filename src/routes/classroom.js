@@ -5,13 +5,13 @@ const router = new express.Router()
 
 
 
-router.post('/add/:id', addClassroom)
+router.post('/school/:id/add/', addClassroom)
 
-router.get('/all/:id', getAllClassrooms)
+router.get('/school/:id/all/', getAllClassrooms)
 
-router.get('/:id', getClassroom)
+router.get('/school/:id/', getClassroom)
 
-router.post('/', auth, getCycleClassrooms )
+router.post('school/:id/', auth, getCycleClassrooms )
 
 
 module.exports = router

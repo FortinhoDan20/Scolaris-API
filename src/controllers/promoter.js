@@ -15,23 +15,23 @@ const addPromoter = asyncHandler(async(req, res) => {
     session.startTransaction();
 
     try {
-        const { name, lastname, firstname, sex, phone, email, username, password, address, schoolName, slug } = req.body;
+        const { name, lastname, firstname, gender, phone, email, username, password, address, schoolName, slug } = req.body;
 
         if (!username || !password || !schoolName || !address || !slug) {
             res.status(400);
-            throw new Error("Tous les champs requis doivent être remplis");
+            throw new Error("Tous les champs requis doivent être remplis ❌");
         }
 
         const existingAccount = await Account.findOne({ username });
         if (existingAccount) {
             res.status(400);
-            throw new Error("Nom d'utilisateur déjà utilisé");
+            throw new Error("Nom d'utilisateur déjà utilisé ❌");
         }
 
         const salt = await bcryptjs.genSalt(10);
         const hashedPassword = await bcryptjs.hash(password, salt);
 
-        const promoter = new Promoter({ name, lastname, firstname, sex, phone, email });
+        const promoter = new Promoter({ name, lastname, firstname, gender, phone, email });
         await promoter.save({ session });
 
         const school = new School({
@@ -57,7 +57,7 @@ const addPromoter = asyncHandler(async(req, res) => {
 
         res.status(201).json({
             error: false,
-            message: "Création réussie",
+            message: "Promoteur ajouté avec succès ✅ ",
             promoter,
             account: {...account.toObject(), password: undefined },
             school
@@ -79,7 +79,12 @@ const getAllPromoters = asyncHandler(async(req, res) => {
     const limit = parseInt(req.query.limit) || 5;
     const skip = (page - 1) * limit;
 
-    const search = req.query.search ? req.query.search.trim() : "";
+     // Échapper les regex dangereuses
+  const escapeRegex = (text) =>
+    text.replace(/[-[\]{}()*+?.,\\^$|#\s]/g, "\\$&");
+
+
+    const search = req.query.search ? escapeRegex(req.query.search.trim()) : "";
     const gender = req.query.gender || "all";
     const sortField = req.query.sortField || "createdAt";
     const sortOrder = req.query.sortOrder === "asc" ? 1 : -1;
@@ -91,12 +96,10 @@ const getAllPromoters = asyncHandler(async(req, res) => {
             { name: { $regex: search, $options: "i" } },
             { lastname: { $regex: search, $options: "i" } },
             { firstname: { $regex: search, $options: "i" } },
-            { phone: { $regex: search, $options: "i" } },
-            { email: { $regex: search, $options: "i" } },
         ];
     }
     if (gender !== "all") {
-        filter.sex = gender;
+        filter.gender = gender;
     }
 
     const total = await Promoter.countDocuments(filter);
@@ -117,12 +120,20 @@ const getAllPromoters = asyncHandler(async(req, res) => {
     });
 });
 
+
 /**
  * @desc Récupérer un promoteur par ID
  * @route GET /api/promoters/:id
  * @access Private
  */
 const getPromoter = asyncHandler(async(req, res) => {
+      // Vérifier si l'ID est valide (MongoDB ObjectId)
+    if (!req.params.id.match(/^[0-9a-fA-F]{24}$/)) {
+      return res.status(400).json({
+        error: true,
+        message: "ID du promoteur invalide",
+      });
+    }
     const promoter = await Promoter.findById(req.params.id).lean();
     if (!promoter) {
         res.status(404);
@@ -130,11 +141,15 @@ const getPromoter = asyncHandler(async(req, res) => {
     }
 
     const schools = await School.find({ promoter: req.params.id }).lean();
+    const account = await Account.findOne({ promoter: req.params.id }).select("-password").lean()
+
+    console.log("l'ecole :", schools, account)
 
     res.status(200).json({
         error: false,
         promoter,
-        schools
+        schools,
+        account
     });
 });
 

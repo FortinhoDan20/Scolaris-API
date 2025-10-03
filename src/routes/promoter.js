@@ -5,34 +5,30 @@ const {
     getPromoter,
     updatePromoter
 } = require('../controllers/promoter');
-const { auth } = require('../middlewares/authMiddleware');
+const { auth, protect } = require('../middlewares/authMiddleware');
 
 const router = express.Router();
 
 // Ajouter un promoteur (protégé, admin)
-router.post(
-    '/add',
-    addPromoter
-);
+router.post('/add', protect, addPromoter);
 
 // Récupérer tous les promoteurs (protégé)
 router.get(
     '/all',
-    auth,
+     protect,
     getAllPromoters
 );
 
 // Récupérer un promoteur par ID (protégé)
 router.get(
-    '/:id',
-    auth,
+    '/:id', protect,
     getPromoter
 );
 
 // Mettre à jour un promoteur (protégé, admin)
 router.patch(
     '/:id',
-    auth,
+    protect,
     updatePromoter
 );
 
